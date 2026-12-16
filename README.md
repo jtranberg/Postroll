@@ -6,4 +6,3 @@ One campaign per video. The checklist follows Vanessa Lau's 18 post-upload topic
 
 ## Development
 Use Node 22.12+ or 24. Run npm ci then npm run dev. Run npm run build for a self-contained dist/index.html. To run node smoke.mjs after building, set CHROME to your Chromium executable. Source and offline versions use separate browser storage. Transfer data with Export / Import.
-# Postroll

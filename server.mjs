@@ -31,23 +31,3 @@ createServer((req, res) => {
   });
   res.end(req.method === 'HEAD' ? undefined : file.body);
 }).listen(port, '0.0.0.0', () => console.log('Postroll listening on port', port));
-
-// Optional server-only connection check. No public database routes.
-const uri = process.env.MONGODB_URI?.trim();
-let client;
-if (uri) {
-  try {
-    const { MongoClient } = await import('mongodb');
-    client = new MongoClient(uri, { serverSelectionTimeoutMS: 8000 });
-    await client.connect();
-    await client.db().command({ ping: 1 });
-    console.log('MongoDB connected. Ping successful.');
-  } catch (error) {
-    await client?.close().catch(() => {});
-    console.error(error.code === 'ERR_MODULE_NOT_FOUND'
-      ? 'MongoDB driver missing. Install mongodb@6 before deploying.'
-      : 'MongoDB connection failed. Check MONGODB_URI, credentials and network access.');
-  }
-} else {
-  console.log('MONGODB_URI is unset. Serving Postroll without MongoDB.');
-}

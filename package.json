@@ -1,7 +1,7 @@
 {
   "name": "studio",
   "version": "1.0.0",
-  "description": "Postroll - YouTube Creator Workspace",
+  "description": "",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -13,7 +13,6 @@
   "type": "module",
   "dependencies": {
     "lucide-react": "^1.91.0",
-    "mongodb": "^7.10.0",
     "playwright-core": "^1.66.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

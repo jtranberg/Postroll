@@ -468,3 +468,158 @@ a {
     padding: 14px;
   }
 }
+.tooltrigger {
+  gap: 4px;
+  color: #5231cd;
+  background: #f0edff;
+}
+.toolbox {
+  width: min(570px, 94vw);
+  max-height: 86vh;
+  box-sizing: border-box;
+  border: 0;
+  padding: 22px;
+  border-radius: 18px;
+  color: inherit;
+}
+.toolbox::backdrop {
+  background: #10152988;
+}
+.toolbox form {
+  border: none;
+  padding: 0;
+  box-shadow: none;
+  max-height: none;
+  overflow: visible;
+  width: auto;
+}
+.toolbox h3 {
+  font-size: 14px;
+  margin-top: 18px;
+  color: #656982;
+}
+.resource {
+  border-bottom: 1px solid #eee;
+  padding: 9px 0;
+}
+.resource p {
+  margin-top: 3px;
+  font-size: 12px;
+}
+.toolbox fieldset {
+  border: 1px solid #dce0ed;
+  border-radius: 10px;
+  min-width: 0;
+}
+.toolbox fieldset label {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin: 7px 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+.toolbox input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 0;
+  accent-color: #6544e9;
+}
+.toolbox .foot {
+  position: sticky;
+  bottom: -22px;
+  background: white;
+  padding: 14px 0;
+}
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 30%;
+}
+.shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  background: #f4f2ff;
+  color: #5741c6;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.shortcut svg {
+  width: 12px;
+  height: 12px;
+}
+.shortcut:hover {
+  background: #e6e1ff;
+}
+.task > button:last-child {
+  font-size: 13px;
+  color: #65718a;
+}
+@media (max-width: 990px) {
+  .task {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .shortcuts {
+    order: 3;
+    max-width: 100%;
+    padding: 0 0 10px 44px;
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .shortcuts:empty {
+    display: none;
+  }
+}
+@media (max-width: 550px) {
+  .tooltrigger span,
+  header button svg,
+  header label svg {
+    display: none;
+  }
+  header button,
+  header .btn {
+    padding: 7px 4px;
+    font-size: 12px;
+  }
+  header > .line {
+    padding: 10px 6px;
+  }
+  .logo {
+    gap: 5px;
+    font-size: 17px;
+  }
+  .logo i {
+    width: 27px;
+    height: 27px;
+  }
+}
+
+.history form {
+  width: 100%;
+  max-height: none;
+  padding: 0;
+  box-shadow: none;
+  border: 0;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,175px),1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.metrics label:not(.btn) { margin: 0; min-width: 0; }
+.metrics input { min-width: 0; }
+.snapshot { padding-top: 18px; margin-top: 20px; border-top: 1px solid #d9deeb; overflow-wrap: anywhere; }
+.snapshot .metrics div { padding: 10px; border-radius: 10px; background: #f4f5fc; font-size: 13px; }
+.snapshot b { font-size: 17px; }
+.snapshot small { color: #5947ad; }

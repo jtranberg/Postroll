@@ -39,7 +39,7 @@ const tasks = [
   ],
   [
     "Add to a playlist",
-    "Choose a viewing sequence and feature the playlist on your channel.",
+    "Choose a viewing sequence and record the playlist name and time in Notes.",
   ],
   ["Pin a comment", "Ask a question viewers can answer and pin it once live."],
   [
@@ -71,9 +71,15 @@ const tasks = [
   ],
   [
     "Review results & test alternatives",
-    "After 3–4 days compare CTR and watch time with similar uploads. Log title or thumbnail tests under Notes.",
+    "After 3–4 days compare CTR and watch time with similar uploads. Record changes and results in the performance log under Notes.",
   ],
+  ["Check thumbnail reuse", "Have you used this thumbnail or its main image before? Compare it with recent uploads on your channel and in playlists."],
 ];
+// Keep saved check indexes and toolbox IDs stable across display changes.
+const orderedTasks = tasks.map((task, index) => ({ task, index }));
+[orderedTasks[7], orderedTasks[8]] = [orderedTasks[8], orderedTasks[7]];
+
+orderedTasks.splice(2, 0, orderedTasks.pop());
 const groups = ["Prepare the upload", "Launch & share", "Promote & review"];
 const key = "postroll.v1",
   uid = () => crypto.randomUUID(),
@@ -86,7 +92,7 @@ const key = "postroll.v1",
     playlist: "",
     smart: "",
     notes: "",
-    checks: Array(18).fill(0),
+    checks: Array(tasks.length).fill(0),
     posts: [],
   });
 const post = (title = "", platform = "YouTube Shorts") => ({
@@ -127,7 +133,8 @@ function valid(a) {
           (k) => ["checks", "posts"].includes(k) || typeof c[k] === "string",
         ) &&
         Array.isArray(c.checks) &&
-        c.checks.length === 18 &&
+        [18, tasks.length].includes(c.checks.length) &&
+        (c.history === undefined || (Array.isArray(c.history) && c.history.every(validEntry))) &&
         c.checks.every((n) => [0, 1, 2].includes(n)) &&
         Array.isArray(c.posts) &&
         c.posts.every(
@@ -139,12 +146,15 @@ function valid(a) {
   );
 }
 let warning = "";
+function upgrade(data) {
+  return data.map(c => ({...c, checks: tasks.map((_,i) => c.checks[i] ?? 0)}));
+}
 function read() {
   try {
     let raw = localStorage.getItem(key);
     if (raw === null) return examples();
     let a = JSON.parse(raw);
-    if (valid(a)) return a;
+    if (valid(a)) return upgrade(a);
     throw Error();
   } catch {
     warning = "Cannot read local data. Export before closing.";
@@ -220,7 +230,335 @@ function Field({
   );
 }
 const count = (c) => c.checks.filter(Boolean).length;
+const toolboxKey = "postroll.tools.v1";
+const defaults = [
+  [
+    "studio",
+    "YouTube Studio",
+    "https://studio.youtube.com/",
+    "Publishing",
+    [4, 5, 6, 7, 8, 9, 10, 16, 18],
+  ],
+  ["tube", "TubeBuddy", "https://www.tubebuddy.com/", "Research", [2, 3, 18]],
+  [
+    "chat",
+    "ChatGPT",
+    "https://chatgpt.com/",
+    "Writing",
+    [1, 2, 3, 4, 8, 10, 13],
+  ],
+  ["canva", "Canva", "https://www.canva.com/", "Design", [2, 13, 15]],
+  ["trends", "Google Trends", "https://trends.google.com/", "Research", [3]],
+ [
+  "open",
+  "OpeninApp",
+  "https://openinapp.com/",
+  "Promotion",
+  [11, 12],
+],
+  ["many", "ManyChat", "https://manychat.com/", "Promotion", [14]],
+  ["hey", "HeyCatch", "https://heycatch.ai/", "Publishing", [9, 13, 15, 17]],
+].map(([id, name, url, category, steps]) => ({
+  id,
+  name,
+  url,
+  category,
+  steps,
+}));
+function validTools(a) {
+  return (
+    Array.isArray(a) &&
+    a.every(
+      (t) =>
+        t &&
+        ["id", "name", "url", "category"].every(
+          (k) => typeof t[k] === "string" && t[k].trim(),
+        ) &&
+        safe(t.url) &&
+        Array.isArray(t.steps) &&
+        t.steps.every(
+          (n) => Number.isInteger(n) && n >= 1 && n <= tasks.length,
+        ),
+    ) &&
+    new Set(a.map((t) => t.id)).size === a.length
+  );
+}
+function readTools() {
+  try {
+    let a = JSON.parse(localStorage.getItem(toolboxKey));
+    return validTools(a) ? a : defaults;
+  } catch {
+    return defaults;
+  }
+}
+function Shortcut({ tool }) {
+  return (
+    <a
+      className="shortcut"
+      href={safe(tool.url)}
+      title={tool.url}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      {tool.name} <ExternalLink size={12} />
+    </a>
+  );
+}
+function Toolbox({ tools, save, close }) {
+  const ref = React.useRef(null);
+  React.useEffect(() => {
+    ref.current.showModal();
+  }, []);
+  const [draft, set] = state(null),
+    [error, fail] = state("");
+  const categories = [...new Set(tools.map((t) => t.category))].sort();
+  function start(obj) {
+    fail("");
+    set(obj);
+    ref.current.scrollTop = 0;
+  }
+  function submit(e) {
+    e.preventDefault();
+    const t = {
+      ...draft,
+      name: draft.name.trim(),
+      category: draft.category.trim(),
+      url: safe(draft.url),
+    };
+    if (!validTools([t]))
+      return fail("Enter a name, category and valid http or https address.");
+    save(
+      tools.some((x) => x.id === t.id)
+        ? tools.map((x) => (x.id === t.id ? t : x))
+        : [...tools, t],
+    );
+    start(null);
+  }
+  return (
+    <dialog
+      ref={ref}
+      className="toolbox"
+      aria-label="Creator Toolbox"
+      onClose={close}
+    >
+      <div className="line">
+        <h2>{draft ? "Tool details" : "Creator Toolbox"}</h2>
+        <span className="space" />
+        <button onClick={close} aria-label="Close toolbox">
+          <X />
+        </button>
+      </div>
+      {draft ? (
+        <form onSubmit={submit}>
+          {["name", "url", "category"].map((k) => (
+            <label key={k}>
+              {
+                { name: "Tool name", url: "Website URL", category: "Category" }[
+                  k
+                ]
+              }
+              <input
+                type={k === "url" ? "url" : "text"}
+                required
+                list={k === "category" ? "categories" : undefined}
+                value={draft[k]}
+                onChange={(e) => set({ ...draft, [k]: e.target.value })}
+              />
+            </label>
+          ))}
+          <datalist id="categories">
+            {categories.map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
+          <fieldset>
+            <legend>Show beside these tasks</legend>
+            {orderedTasks.map(({ task: [title], index: i }, position) => (
+              <label key={title}>
+                <input
+                  type="checkbox"
+                  checked={draft.steps.includes(i + 1)}
+                  onChange={(e) =>
+                    set({
+                      ...draft,
+                      steps: e.target.checked
+                        ? [...draft.steps, i + 1]
+                        : draft.steps.filter((n) => n !== i + 1),
+                    })
+                  }
+                />
+                {position + 1}. {title}
+              </label>
+            ))}
+          </fieldset>
+          {error && <p role="alert">{error}</p>}
+          <div className="line foot">
+            <button type="button" onClick={() => start(null)}>
+              Cancel
+            </button>
+            <span className="space" />
+            <button className="primary">Save tool</button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <p>
+            Shared across all campaigns. Edit a tool to choose its checklist
+            shortcuts.
+          </p>
+          <button
+            className="primary full"
+            onClick={() =>
+              start({ id: uid(), name: "", url: "", category: "", steps: [] })
+            }
+          >
+            <Plus />
+            Add tool
+          </button>
+          {categories.map((cat) => (
+            <section key={cat}>
+              <h3>{cat}</h3>
+              {tools
+                .filter((t) => t.category === cat)
+                .map((t) => (
+                  <div className="line resource" key={t.id}>
+                    <div>
+                      <Shortcut tool={t} />
+                      <p>
+                        {new URL(t.url).hostname} · {t.steps.length} tasks
+                      </p>
+                    </div>
+                    <span className="space" />
+                    <button
+                      aria-label={"Edit " + t.name}
+                      onClick={() => start(t)}
+                    >
+                      <Pencil />
+                    </button>
+                    <button
+                      aria-label={"Remove " + t.name}
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Remove " +
+                              t.name +
+                              " and its shortcuts from all campaigns?",
+                          )
+                        )
+                          save(tools.filter((x) => x.id !== t.id));
+                      }}
+                    >
+                      <Trash2 />
+                    </button>
+                  </div>
+                ))}
+            </section>
+          ))}
+          {defaults.some((d) => !tools.some((t) => t.id === d.id)) && (
+            <button
+              onClick={() =>
+                save([
+                  ...tools,
+                  ...defaults.filter((d) => !tools.some((t) => t.id === d.id)),
+                ])
+              }
+            >
+              Restore missing defaults
+            </button>
+          )}
+        </>
+      )}
+    </dialog>
+  );
+}
+
+const stats = [
+  ["Views"], ["Views in last hour"], ["Shorts feed views"], ["Playlist views"],
+  ["Thumbnail impressions"], ["CTR (%)", 100], ["Stayed to watch (%)", 100],
+  ["Average view (m:ss)", "duration"], ["Search impressions"], ["Search CTR (%)", 100],
+  ["Likes"], ["Subscribers gained"],
+];
+const moments = ["Baseline", "Change", "Follow-up"];
+function validEntry(row) {
+  return row && typeof row.id === "string" && moments.includes(row.kind) &&
+    typeof row.note === "string" && typeof row.at === "string" &&
+    Number.isFinite(Date.parse(row.at)) && Array.isArray(row.values) &&
+    row.values.length === stats.length && row.values.every((v, i) => {
+      const limit = stats[i][1];
+      if (v === "") return true;
+      if (limit === "duration") return typeof v === "string" && /^\d+:[0-5]\d$/.test(v);
+      return Number.isFinite(v) && v >= 0 && (limit ? v <= limit : Number.isInteger(v));
+    });
+}
+function PerformanceLog({ entries = [], patch }) {
+  function record(e) {
+    e.preventDefault();
+    const form = e.currentTarget, data = new FormData(form);
+    const values = stats.map(([label, limit]) => {
+      const value = data.get(label);
+      return value === "" || limit === "duration" ? value : Number(value);
+    });
+    const row = {
+      id: uid(), at: new Date(data.get("at") || Date.now()).toISOString(),
+      kind: data.get("kind"), note: data.get("note").trim(), values,
+    };
+    if (!row.note && values.every(v => v === "")) return alert("Enter a change or a metric.");
+    patch({ history: [row, ...entries].sort((a,b) => Date.parse(b.at) - Date.parse(a.at)) });
+    form.reset();
+  }
+  return <section className="box history">
+    <h3>Performance log</h3>
+    <p>Copy totals since publication from Studio unless a field specifies another period. Leave unknown values blank.</p>
+    <form onSubmit={record}>
+      <div className="metrics">
+        <label>Entry type<select name="kind" defaultValue={entries.length ? "Follow-up" : "Baseline"}>
+          {moments.map(m => <option key={m}>{m}</option>)}
+        </select></label>
+        <label>Local time (blank for now)<input name="at" type="datetime-local" /></label>
+      </div>
+      <label>What changed?<input name="note" placeholder="New photo, title, tags or playlist placement" /></label>
+      <div className="metrics">
+        {stats.map(([label, limit]) => <label key={label}>{label}
+          {limit === "duration"
+            ? <input name={label} pattern="[0-9]+:[0-5][0-9]" placeholder="1:11" />
+            : <input name={label} type="number" min="0" step={limit ? "any" : 1} max={limit} />}
+        </label>)}
+      </div>
+      <button className="primary">Save entry</button>
+    </form>
+    {entries.map((row,i) => {
+      const previous = entries[i+1];
+      return <section className="snapshot" key={row.id}>
+        <strong>{row.kind} · {new Date(row.at).toLocaleString()}</strong>
+        <p>{row.note}</p>
+        <div className="metrics">{stats.map(([label],j) => {
+          const value = row.values[j], prior = previous?.values[j];
+          if (value === "") return null;
+          const diff = typeof value === "number" && typeof prior === "number"
+            ? Number((value - prior).toFixed(2)) : null;
+          return <div key={label}>{label}<br/><b>{value}</b>
+            {diff !== null && <small> ({diff > 0 ? "+" : ""}{diff} vs previous)</small>}</div>;
+        })}</div>
+        <button onClick={() => {
+          if (confirm("Delete this log entry?")) patch({history: entries.filter(x => x.id !== row.id)});
+        }}>Delete entry</button>
+      </section>;
+    })}
+  </section>;
+}
+
 function App() {
+  const [tools, setTools] = state(readTools),
+    [toolbox, openTools] = state(false);
+  function saveTools(a) {
+    try {
+      localStorage.setItem(toolboxKey, JSON.stringify(a));
+    } catch {
+      alert("Tools are only saved for this session. Export a backup.");
+    }
+    setTools(a);
+  }
+
   const [all, setAll] = state(read),
     [id, select] = state(all[0]?.id),
     [query, filter] = state(""),
@@ -277,7 +615,9 @@ function App() {
   function backup() {
     let a = document.createElement("a");
     a.href = URL.createObjectURL(
-      new Blob([JSON.stringify(all, null, 2)], { type: "application/json" }),
+      new Blob([JSON.stringify({ campaigns: all, tools }, null, 2)], {
+        type: "application/json",
+      }),
     );
     a.download = "postroll-backup.json";
     a.click();
@@ -285,12 +625,22 @@ function App() {
   }
   async function restore(e) {
     try {
-      let data = JSON.parse(await e.target.files[0].text());
+      const raw = JSON.parse(await e.target.files[0].text());
+      const legacy = Array.isArray(raw);
+      if (!legacy && !validTools(raw.tools)) throw Error();
+      const data = legacy ? raw : raw.campaigns;
       if (!valid(data)) throw Error();
       if (
-        confirm("Replace this workspace with " + data.length + " campaigns?")
+        confirm(
+          "Replace this workspace with " +
+            data.length +
+            (legacy
+              ? " campaigns? Your tools will stay unchanged."
+              : " campaigns and the imported toolbox?"),
+        )
       ) {
-        save(data);
+        save(upgrade(data));
+        if (!legacy) saveTools(raw.tools);
         choose(data[0] || {});
         filter("");
       }
@@ -328,6 +678,10 @@ function App() {
           </b>
           <span className="quiet">Creator workspace</span>
           <span className="space" />
+          <button className="tooltrigger" onClick={() => openTools(true)}>
+            <Link2 />
+            <span>Creator </span>Toolbox
+          </button>
           <button onClick={backup}>
             <Download />
             Export
@@ -374,8 +728,8 @@ function App() {
                 </div>
                 <strong>{x.title}</strong>
                 <div className="line">
-                  <progress max="18" value={count(x)} />
-                  {count(x)}/18
+                  <progress max={tasks.length} value={count(x)} />
+                  {count(x)}/{tasks.length}
                 </div>
               </button>
             ))}
@@ -422,9 +776,9 @@ function App() {
               </div>
               <div
                 className="ring"
-                style={{ "--pct": (count(c) / 18) * 360 + "deg" }}
+                style={{ "--pct": (count(c) / tasks.length) * 360 + "deg" }}
               >
-                <b>{Math.round((count(c) / 18) * 100)}%</b>
+                <b>{Math.round((count(c) / tasks.length) * 100)}%</b>
                 <span>Covered</span>
               </div>
             </div>
@@ -456,12 +810,12 @@ function App() {
                 <p>
                   {c.checks.filter((n) => n === 1).length} complete ·{" "}
                   {c.checks.filter((n) => n === 2).length} skipped ·{" "}
-                  {18 - count(c)} remaining
+                  {tasks.length - count(c)} remaining
                 </p>
                 {groups.map((g, i) => {
-                  let start = [0, 7, 12][i],
-                    end = [7, 12, 18][i],
-                    done = c.checks.slice(start, end).filter(Boolean).length;
+                  let start = [0, 9, 13][i],
+                    end = [9, 13, tasks.length][i],
+                    done = orderedTasks.slice(start, end).filter(({ index }) => c.checks[index]).length;
                   return pending && done === end - start ? null : (
                     <section className="card" key={g}>
                       <button
@@ -479,9 +833,9 @@ function App() {
                         />
                       </button>
                       {!fold[i] &&
-                        tasks.map(([title, desc], j) =>
-                          j >= start &&
-                          j < end &&
+                        orderedTasks.map(({ task: [title, desc], index: j }, position) =>
+                          position >= start &&
+                          position < end &&
                           (!pending || !c.checks[j]) ? (
                             <div className={"task n" + c.checks[j]} key={title}>
                               <button
@@ -492,11 +846,18 @@ function App() {
                                 <i>{c.checks[j] === 1 && <Check />}</i>
                                 <div>
                                   <strong>
-                                    {j + 1}. {title}
+                                    {position + 1}. {title}
                                   </strong>
                                   <p>{desc}</p>
                                 </div>
                               </button>
+                              <div className="shortcuts">
+                                {tools
+                                  .filter((t) => t.steps.includes(j + 1))
+                                  .map((t) => (
+                                    <Shortcut key={t.id} tool={t} />
+                                  ))}
+                              </div>
                               <button
                                 onClick={() =>
                                   change(j, c.checks[j] === 2 ? 0 : 2)
@@ -510,9 +871,9 @@ function App() {
                     </section>
                   );
                 })}
-                {count(c) === 18 && (
+                {count(c) === tasks.length && (
                   <p>
-                    <CheckCircle2 /> All 18 items reviewed.
+                    <CheckCircle2 /> All {tasks.length} items reviewed.
                   </p>
                 )}
               </>
@@ -590,7 +951,7 @@ function App() {
                 {[
                   ["video", "YouTube video URL"],
                   ["playlist", "Public playlist URL or ID"],
-                  ["smart", "Smart link from OpeninApp"],
+                  ["smart", "Smart link URL"],
                 ].map(([k, label]) => (
                   <React.Fragment key={k}>
                     <Field {...{ label, k }} obj={c} set={patch} />
@@ -608,13 +969,11 @@ function App() {
                             <Copy />
                             Copy playlist link
                           </button>
-                          <a
-                            href="https://yt.openinapp.co/YT-home-page"
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            OpeninApp ↗
-                          </a>
+                          {tools
+                            .filter((t) => t.steps.includes(11))
+                            .map((t) => (
+                              <Shortcut tool={t} key={t.id} />
+                            ))}
                         </div>
                         <p>
                           Paste the playlist link into the external smart-link
@@ -631,6 +990,7 @@ function App() {
                 {msg}
               </div>
             )}
+            {tab === 3 && <PerformanceLog key={c.id} entries={c.history} patch={patch} />}
             {tab === 3 && (
               <div className="box">
                 <Field
@@ -653,10 +1013,17 @@ function App() {
         ) : (
           <article className="box">
             <h2>Start with a video</h2>
-            <p>Create a campaign to get your 18-step checklist.</p>
+            <p>Create a campaign to get your {tasks.length}-step checklist.</p>
           </article>
         )}
       </main>
+      {toolbox && (
+        <Toolbox
+          tools={tools}
+          save={saveTools}
+          close={() => openTools(false)}
+        />
+      )}
       {modal && (
         <div className="shade">
           <form
