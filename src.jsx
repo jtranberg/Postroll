@@ -135,6 +135,7 @@ function valid(a) {
         Array.isArray(c.checks) &&
         [18, tasks.length].includes(c.checks.length) &&
         (c.history === undefined || (Array.isArray(c.history) && c.history.every(validEntry))) &&
+        validTests(c.optimizations) &&
         c.checks.every((n) => [0, 1, 2].includes(n)) &&
         Array.isArray(c.posts) &&
         c.posts.every(
@@ -490,6 +491,8 @@ function validEntry(row) {
       return Number.isFinite(v) && v >= 0 && (limit ? v <= limit : Number.isInteger(v));
     });
 }
+import OptimizationHistory, { validTests } from "./OptimizationHistory.js";
+
 function PerformanceLog({ entries = [], patch }) {
   function record(e) {
     e.preventDefault();
@@ -990,6 +993,7 @@ function App() {
                 {msg}
               </div>
             )}
+            {tab === 3 && <OptimizationHistory key={"tests-"+c.id} tests={c.optimizations} patch={patch} />}
             {tab === 3 && <PerformanceLog key={c.id} entries={c.history} patch={patch} />}
             {tab === 3 && (
               <div className="box">
