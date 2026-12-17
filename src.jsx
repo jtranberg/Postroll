@@ -47,20 +47,14 @@ const tasks = [
     "Confirm visibility, date, time and time zone in YouTube Studio.",
   ],
   ["Plan a Community post", "Try a teaser and link 15 minutes after launch."],
-  [
-    "Create a smart link",
-    "Use the playlist URL in a deep-link service and test it on mobile.",
-  ],
-  [
-    "Refresh your bio link",
-    "Update your profile links with the new destination.",
-  ],
-  ["Cut short clips", "Give each clip a hook and point to the full video."],
+  ["Create a smart link (optional)", "Skip for native-only posts. Link to a related video, full version or playlist and test on mobile."],
+  ["Check your bio link (optional)", "For a profile call to action, verify the destination. Otherwise skip."],
+  ["Cut short clips", "Open with a hook. Choose one action in Posts or Links."],
   [
     "Set up comment automation",
     "If using ManyChat, test a keyword reply with the correct link.",
   ],
-  ["Share an Instagram Story", "Include a trailer and a link sticker."],
+  ["Share an Instagram Story", "Upload directly. Add a link sticker only if the goal is a click."],
   [
     "Reply to viewers",
     "Respond to questions and collect ideas for future videos.",
@@ -76,10 +70,13 @@ const tasks = [
   ["Check thumbnail reuse", "Have you used this thumbnail or its main image before? Compare it with recent uploads on your channel and in playlists."],
 ];
 // Keep saved check indexes and toolbox IDs stable across display changes.
+tasks.push(["Check the related video", "For Shorts, choose a relevant next watch in YouTube Studio. Verify the link on mobile after publishing. Skip for other formats."]);
 const orderedTasks = tasks.map((task, index) => ({ task, index }));
 [orderedTasks[7], orderedTasks[8]] = [orderedTasks[8], orderedTasks[7]];
 
+const relatedTask = orderedTasks.pop();
 orderedTasks.splice(2, 0, orderedTasks.pop());
+orderedTasks.splice(9, 0, relatedTask);
 const groups = ["Prepare the upload", "Launch & share", "Promote & review"];
 const key = "postroll.v1",
   uid = () => crypto.randomUUID(),
@@ -133,7 +130,10 @@ function valid(a) {
           (k) => ["checks", "posts"].includes(k) || typeof c[k] === "string",
         ) &&
         Array.isArray(c.checks) &&
-        [18, tasks.length].includes(c.checks.length) &&
+        [18, 19, tasks.length].includes(c.checks.length) &&
+        (c.sharePlatform === undefined || (Number.isInteger(c.sharePlatform) && !!shareRoutes[c.sharePlatform])) &&
+        (c.shareGoal === undefined || ["native","video","subscribe"].includes(c.shareGoal)) &&
+        (c.subscribeUrl === undefined || typeof c.subscribeUrl === "string") &&
         (c.history === undefined || (Array.isArray(c.history) && c.history.every(validEntry))) &&
         validTests(c.optimizations) &&
         c.checks.every((n) => [0, 1, 2].includes(n)) &&
@@ -550,6 +550,50 @@ function PerformanceLog({ entries = [], patch }) {
   </section>;
 }
 
+
+const shareRoutes = [
+  ["Facebook Reel","First comment if the link is tappable. Otherwise use your profile."],
+  ["Facebook post","Include the link in the post."],
+  ["Instagram Reel","Use your bio link and mention it in the caption."],
+  ["Instagram Story","Use a link sticker on the Story."],
+  ["TikTok","Use your profile link if available."],
+  ["Threads","Put the link in a reply."],
+  ["X","Use the post or its first reply."]
+];
+function SharingGuide({c,patch}) {
+  const platform = c.sharePlatform ?? 0;
+  const goal = c.shareGoal ?? "native";
+  const [status,setStatus]=React.useState("");
+  const video=goal==="video";
+  const destination=video ? c.smart : c.subscribeUrl;
+  const valid = !!safe(destination);
+  return <section className="box" style={{marginBlock:16}}>
+    <h3>Share to social</h3>
+    <p>Upload the clip directly. Choose one action per post. These settings remember your last choice for this campaign and leave saved captions unchanged.</p>
+    <label>Platform<select value={platform} onChange={e=>{patch({sharePlatform:Number(e.target.value)});setStatus("")}}>
+      {shareRoutes.map(([name],i)=><option value={i} key={name}>{name}</option>)}
+    </select></label>
+    <label>Goal<select value={goal} onChange={e=>{patch({shareGoal:e.target.value});setStatus("")}}>
+      <option value="native">Start a conversation</option>
+      <option value="video">Watch another video</option>
+      <option value="subscribe">Dedicated subscriber campaign</option>
+    </select></label>
+    {goal==="native" ? <p>Ask one specific question about the clip. Leave out links.</p> :
+      <div>
+        <p>{video ? "Sharing the complete clip? Offer a different video. For a teaser, link to the full version." : "Invite viewers to subscribe. Keep this link for channel promotions, profiles or your website."}</p>
+        <strong>{shareRoutes[platform][1]}</strong>
+        <label>{video ? "Smart link · shared with campaign links" : "Subscribe link · this campaign"}
+          <input type="url" placeholder="https://" value={destination||""} onChange={e=>{patch({[video?"smart":"subscribeUrl"]:e.target.value});setStatus("")}} />
+        </label>
+        <button type="button" disabled={!valid} onClick={async()=>{
+          try{await navigator.clipboard.writeText(destination);setStatus("Copied. Test on mobile before posting.")}
+          catch{setStatus("Select the link above and copy manually.")}
+        }}>Copy {video?"video":"subscribe"} link</button>
+        <p role="status">{status}</p>
+      </div>}
+  </section>
+}
+
 function App() {
   const [tools, setTools] = state(readTools),
     [toolbox, openTools] = state(false);
@@ -816,8 +860,8 @@ function App() {
                   {tasks.length - count(c)} remaining
                 </p>
                 {groups.map((g, i) => {
-                  let start = [0, 9, 13][i],
-                    end = [9, 13, tasks.length][i],
+                  let start = [0, 9, 14][i],
+                    end = [9, 14, tasks.length][i],
                     done = orderedTasks.slice(start, end).filter(({ index }) => c.checks[index]).length;
                   return pending && done === end - start ? null : (
                     <section className="card" key={g}>
@@ -954,7 +998,7 @@ function App() {
                 {[
                   ["video", "YouTube video URL"],
                   ["playlist", "Public playlist URL or ID"],
-                  ["smart", "Smart link URL"],
+                  ["smart", "Smart link URL (optional)"],
                 ].map(([k, label]) => (
                   <React.Fragment key={k}>
                     <Field {...{ label, k }} obj={c} set={patch} />
@@ -979,9 +1023,7 @@ function App() {
                             ))}
                         </div>
                         <p>
-                          Paste the playlist link into the external smart-link
-                          tool. Save the result below and test it on mobile.
-                        </p>
+                          Use a related video or playlist in your smart-link tool. Test on mobile. Skip for native-only posts.</p>
                       </>
                     )}
                   </React.Fragment>
@@ -994,6 +1036,7 @@ function App() {
               </div>
             )}
             {tab === 3 && <OptimizationHistory key={"tests-"+c.id} tests={c.optimizations} patch={patch} />}
+            {(tab === 1 || tab === 2) && <SharingGuide key={"share-"+c.id} c={c} patch={patch} />}
             {tab === 3 && <PerformanceLog key={c.id} entries={c.history} patch={patch} />}
             {tab === 3 && (
               <div className="box">
